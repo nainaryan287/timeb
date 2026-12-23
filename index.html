@@ -25,6 +25,32 @@ dialog::backdrop{background:#0008}textarea{width:100%;min-height:140px;margin:10
 #quick{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));border-radius:30px;padding:14px 20px}
 #toast{position:fixed;left:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:2}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
+
+html{font-size:var(--size,16px)}body{font:1rem/1.45 var(--font,system-ui)}
+main{max-width:var(--maxw,680px);text-align:var(--align,left)}.note,.add,.hour>button{text-align:var(--align,left)}
+button,input,select,textarea,.note{border-radius:var(--r,10px)}.go{color:var(--on,var(--bg))}
+.hour{padding:var(--pad,8px) 0}[data-side=right] .hour{grid-template-columns:1fr 72px}[data-side=right] .hour>button{order:2}
+[data-contrast=true]{--line:light-dark(#333,#ddd);--mute:var(--ink)}
+button{position:relative;overflow:hidden;min-height:40px}.ripple{position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:currentColor;pointer-events:none}
+.note:hover,#quick:hover{transform:translateY(-2px);box-shadow:0 8px 20px #0002}
+.enter>*{animation:in .35s both}.enter.next>*{animation-name:fromR}.enter.prev>*{animation-name:fromL}
+.now>button::after{content:"";display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--green);animation:pulse 1.8s infinite}
+dialog{animation:none;opacity:0;transform:translateY(24px) scale(.97);transition:.25s,overlay .25s allow-discrete,display .25s allow-discrete}dialog[open]{opacity:1;transform:none}
+@starting-style{dialog[open]{opacity:0;transform:translateY(24px) scale(.97)}}
+#toast:not([hidden]){animation:in .3s}#quick{animation:pop .5s}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tile,.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r,10px);padding:12px;margin:8px 0}.tile b{display:block;font-size:1.7rem}
+.ring{width:150px}.ring circle{fill:none;stroke-width:9;stroke:var(--line)}.ring .v{stroke:var(--green);stroke-linecap:round;animation:draw 1s ease-out}
+.bars{display:flex;align-items:flex-end;gap:3px;height:110px}.bars i{flex:1;min-height:2px;background:var(--green);border-radius:4px 4px 0 0;transform-origin:bottom;animation:grow .6s both}
+.axis{display:flex;justify-content:space-between}
+.heat{display:grid;grid-template-rows:repeat(7,11px);grid-auto-flow:column;grid-auto-columns:11px;gap:3px;overflow-x:auto}.heat i{border-radius:3px;animation:pop .4s both}
+.meter{height:8px;background:var(--green);border-radius:8px;transform-origin:left;animation:growx .7s both}
+label{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}input[type=checkbox]{width:20px;height:20px;accent-color:var(--green)}kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+@keyframes fromR{from{opacity:0;transform:translateX(28px)}}@keyframes fromL{from{opacity:0;transform:translateX(-28px)}}
+@keyframes pulse{50%{opacity:.3;transform:scale(1.6)}}@keyframes pop{from{opacity:0;transform:scale(.5)}}
+@keyframes grow{from{transform:scaleY(0)}}@keyframes growx{from{transform:scaleX(0)}}@keyframes draw{from{stroke-dasharray:0 100}}
+[data-motion=subtle] .enter>*{animation-name:fade;animation-delay:0s!important}@keyframes fade{from{opacity:0}}
+[data-motion=off] *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
 <form id="auth" hidden><h1>TimeB</h1><p>Write down your day, one hour at a time.</p>

@@ -5,7 +5,7 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('#stat
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const shift=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let uid=load('uid'),db=load('db:'+uid,{}),cfg=load('cfg',{start:6,h12:true,remind:false});
+let uid=load('uid'),db=load('db:'+uid,{}),cfg={start:6,h12:true,remind:false,theme:'auto',accent:'',font:'system',size:16,radius:10,density:8,align:'left',side:'left',width:'680px',motion:'full',contrast:false,enter:true,...load('cfg',{})};
 const logical=()=>{const d=new Date();if(d.getHours()<cfg.start)d.setDate(d.getDate()-1);return iso(d)};
 let day=logical(),tab='Day',q='',cur,timer,last,busy=false;
 const label=h=>cfg.h12?`${h%12||12} ${h<12?'AM':'PM'}`:String(h).padStart(2,'0')+':00';
@@ -42,14 +42,49 @@ function render(){
   v.innerHTML=`<h1>${new Date(day+'T12:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</h1><p><small>${new Set(es.map(e=>e.hour)).size} of 24 hours logged${all.length?'':'. Tap any hour to write your first note.'}</small></p>
   <div class="row"><button data-go="-1" aria-label="Previous day">‹</button><button data-go="0">Today</button><button data-go="1" aria-label="Next day">›</button><input type="date" id="pick" value="${day}"></div>`+
   hours().map(h=>{const list=es.filter(e=>e.hour===h),d=h<cfg.start?shift(day,1):day;return `<div class="hour ${d===iso(n)&&h===n.getHours()?'now':''}"><button data-new="${h}" data-d="${d}" aria-label="Add note at ${label(h)}">${label(h)}</button><div>${list.map(e=>card(e)).join('')||`<button class="add" data-new="${h}" data-d="${d}">Add note</button>`}</div></div>`}).join('')}
- if(tab==='Stats'){const days={},hr={};for(const e of all){(days[dayOf(e)]??=new Set).add(e.hour);hr[e.hour]=(hr[e.hour]||0)+1}
-  let streak=0,d=logical();if(!days[d])d=shift(d,-1);while(days[d]){streak++;d=shift(d,-1)}
-  const count=x=>days[x]?.size||0,sum=k=>[...Array(k)].reduce((a,_,i)=>a+count(shift(logical(),-i)),0),top=Object.entries(hr).sort((a,b)=>b[1]-a[1])[0],m=day.slice(0,7),len=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
-  v.innerHTML=`<h1>${streak}-day streak</h1><p>Today: ${count(logical())} hours<br>Last 7 days: ${sum(7)} hours<br>Last 30 days: ${sum(30)} hours<br>All time: ${Object.values(days).reduce((a,s)=>a+s.size,0)} hours<br>Most active: ${top?label(+top[0]):'no notes yet'}<br>Consistency: ${Math.round([...Array(30)].filter((_,i)=>count(shift(logical(),-i))).length/.3)}% of the last 30 days</p>
-  <div class="row"><button data-month="-1">‹</button><b>${m}</b><button data-month="1">›</button></div><div class="grid">${'<i></i>'.repeat((new Date(m+'-01T12:00').getDay()+6)%7)}${[...Array(len)].map((_,i)=>{const x=m+'-'+String(i+1).padStart(2,'0');return `<button data-day="${x}" aria-label="${x}, ${count(x)} hours" style="background:color-mix(in srgb,var(--green) ${count(x)?15+count(x)*2:0}%,var(--card))">${i+1}</button>`}).join('')}</div>`}
+ if(tab==='Stats')v.innerHTML=stats(all);
  if(tab==='Search'){v.innerHTML=`<h1>Search</h1><input id="q" style="width:100%" placeholder="Words, #tag, 2026-12, is:pinned, is:archived" value="${esc(q)}"><p></p><div id="res"></div>`;results()}
- if(tab==='Settings')v.innerHTML=`<h1>Settings</h1><p><label>Day starts at <select id="start">${[...Array(24)].map((_,h)=>`<option value="${h}" ${h==cfg.start?'selected':''}>${label(h)}</option>`).join('')}</select></label></p><p><label><input type="checkbox" id="h12" ${cfg.h12?'checked':''}> 12-hour time</label></p><p><label><input type="checkbox" id="remind" ${cfg.remind?'checked':''}> Remind me about empty hours while the app is open</label></p>
- <div class="row"><button data-x="json">Export JSON</button><button data-x="csv">Export CSV</button><button data-x="md">Export Markdown</button></div><p><label>Import JSON <input type="file" id="imp" accept=".json"></label></p><button data-x="out">Sign out</button><p><small>Shortcuts: N new note, / search, T today, arrow keys change day, Ctrl or ⌘ + Enter closes the editor.</small></p>`}
+ if(tab==='Settings')v.innerHTML=settings();
+ animate(v)}
+let shown='';
+function animate(v){const k=tab+day;if(k===shown){v.className='';return}const [t,d]=[shown.slice(0,-10),shown.slice(-10)];v.className='';void v.offsetWidth;
+ v.className='enter'+(t===tab&&d!==day?(day>d?' next':' prev'):'');[...v.children].forEach((c,i)=>c.style.animationDelay=Math.min(i*30,450)+'ms');shown=k}
+function apply(){const r=document.documentElement,c=cfg,set=(k,v)=>r.style.setProperty(k,v);
+ r.style.colorScheme=c.theme==='auto'?'light dark':c.theme;
+ set('--font',{system:'-apple-system,system-ui,sans-serif',serif:'ui-serif,Georgia,serif',rounded:'ui-rounded,"SF Pro Rounded",Nunito,system-ui',mono:'ui-monospace,Menlo,monospace'}[c.font]);
+ set('--size',c.size+'px');set('--r',c.radius+'px');set('--pad',c.density+'px');set('--align',c.align);set('--maxw',c.width);
+ if(c.accent){const n=parseInt(c.accent.slice(1),16),lum=.299*(n>>16)+.587*(n>>8&255)+.114*(n&255);set('--green',c.accent);set('--on',lum>140?'#000':'#fff')}else{r.style.removeProperty('--green');r.style.removeProperty('--on')}
+ Object.assign(r.dataset,{motion:c.motion,contrast:c.contrast,side:c.side})}
+function stats(all){const days={},hr=Array(24).fill(0),wk=Array(7).fill(0),tags={},now=logical();
+ for(const e of all){const d=dayOf(e);(days[d]??=new Set).add(e.hour);hr[e.hour]++;wk[new Date(d+'T12:00').getDay()]++;for(const t of e.tags)tags[t]=(tags[t]||0)+1}
+ const n=x=>days[x]?.size||0,shade=x=>`background:color-mix(in srgb,var(--green) ${n(x)?Math.min(100,20+n(x)*8):0}%,var(--line))`;
+ let streak=0,best=0,run=0,prev='',d=now;if(!days[d])d=shift(d,-1);while(days[d]){streak++;d=shift(d,-1)}
+ for(const x of Object.keys(days).sort()){run=prev&&shift(prev,1)===x?run+1:1;best=Math.max(best,run);prev=x}
+ const bars=(vals,names)=>{const m=Math.max(1,...vals);return `<div class="bars" role="img" aria-label="${vals.map((v,i)=>names[i]+': '+v).join(', ')}">${vals.map((v,i)=>`<i title="${names[i]}: ${v}" style="height:${v/m*100}%;animation-delay:${i*20}ms"></i>`).join('')}</div><div class="axis"><small>${names[0]}</small><small>${names[names.length-1]}</small></div>`};
+ const last14=[...Array(14)].map((_,i)=>shift(now,i-13)),top=Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const end=shift(now,6-new Date(now+'T12:00').getDay()),m=day.slice(0,7),len=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+ const tile=(v,l)=>`<div class="tile"><b>${v}</b><small>${l}</small></div>`;
+ return `<h1>Your rhythm</h1><div class="panel"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${n(now)} of 24 hours today"><circle cx="50" cy="50" r="42"/><circle class="v" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${n(now)/.24} 100" transform="rotate(-90 50 50)"/></svg><br><small>${n(now)} of 24 hours today</small></div>
+ <div class="tiles">${tile(streak,'day streak')}${tile(best,'best streak')}${tile(Object.values(days).reduce((a,s)=>a+s.size,0),'hours logged')}${tile(Math.round([...Array(30)].filter((_,i)=>n(shift(now,-i))).length/.3)+'%','30-day consistency')}</div>
+ <div class="panel"><b>Hours per day, last 14 days</b>${bars(last14.map(n),last14.map(x=>x.slice(5)))}</div>
+ <div class="panel"><b>Notes by time of day</b>${bars(hr,hr.map((_,i)=>label(i)))}</div>
+ <div class="panel"><b>Notes by weekday</b>${bars(wk,['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])}</div>
+ <div class="panel"><b>Past year</b><div class="heat">${[...Array(371)].map((_,i)=>{const x=shift(end,i-370);return `<i title="${x}: ${n(x)} hours" style="${x>now?'visibility:hidden':shade(x)}"></i>`}).join('')}</div></div>
+ ${top.length?`<div class="panel"><b>Top tags</b>${top.map(([t,c])=>`<p><small>#${esc(t)}, ${c}</small><span class="meter" style="display:block;width:${c/top[0][1]*100}%"></span></p>`).join('')}</div>`:''}
+ <div class="row"><button data-month="-1" aria-label="Previous month">‹</button><b>${m}</b><button data-month="1" aria-label="Next month">›</button></div><div class="grid">${'<i></i>'.repeat((new Date(m+'-01T12:00').getDay()+6)%7)}${[...Array(len)].map((_,i)=>{const x=m+'-'+String(i+1).padStart(2,'0');return `<button data-day="${x}" aria-label="${x}, ${n(x)} hours" style="${shade(x)}">${i+1}</button>`}).join('')}</div>`}
+const keys=[['N','New note'],['/','Search'],['T','Today'],['← →','Change day'],['1 to 4','Switch tabs'],['?','Show shortcuts'],['Enter','Save and close note'],['Shift + Enter','New line'],['Esc','Close']].map(([k,t])=>`<p><kbd>${k}</kbd> ${t}</p>`).join('');
+function settings(){const sel=(k,t,o)=>`<p><label>${t}<select data-cfg="${k}">${o.map(([v,l])=>`<option value="${v}" ${v==cfg[k]?'selected':''}>${l}</option>`).join('')}</select></label></p>`,
+ same=a=>a.map(x=>[x,x[0].toUpperCase()+x.slice(1)]),range=(k,t,a,b)=>`<p><label>${t}<input type="range" data-cfg="${k}" min="${a}" max="${b}" value="${cfg[k]}"></label></p>`,
+ box=(k,t)=>`<p><label><input type="checkbox" data-cfg="${k}" ${cfg[k]?'checked':''}>${t}</label></p>`;
+ return `<h1>Settings</h1><div class="panel"><b>Appearance</b>${sel('theme','Theme',same(['auto','light','dark']))}<p><label>Accent<input type="color" data-cfg="accent" value="${cfg.accent||'#3ecf8e'}"></label> <button data-x="accent">Reset</button></p>${sel('font','Font',same(['system','serif','rounded','mono']))}${range('radius','Corner roundness',0,24)}</div>
+ <div class="panel"><b>Layout and alignment</b>${sel('align','Text alignment',same(['left','center','right']))}${sel('side','Time column',same(['left','right']))}${sel('width','Page width',[['520px','Narrow'],['680px','Normal'],['960px','Wide']])}${range('density','Row spacing',2,20)}</div>
+ <div class="panel"><b>Accessibility and motion</b>${range('size','Text size',14,24)}${box('contrast','High contrast')}${sel('motion','Animations',same(['full','subtle','off']))}${box('enter','Enter saves the note')}</div>
+ <div class="panel"><b>Time</b>${sel('start','Day starts at',[...Array(24)].map((_,i)=>[i,label(i)]))}${box('h12','12-hour time')}${box('remind','Remind me about empty hours while the app is open')}</div>
+ <div class="panel"><b>Shortcuts</b>${keys}</div>
+ <div class="row"><button data-x="json">Export JSON</button><button data-x="csv">Export CSV</button><button data-x="md">Export Markdown</button></div><p><label>Import JSON<input type="file" id="imp" accept=".json"></label></p><button data-x="out">Sign out</button>`}
+addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||cfg.motion!=='full'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const r=b.getBoundingClientRect(),s=document.createElement('span');s.className='ripple';s.style.left=e.clientX-r.left+'px';s.style.top=e.clientY-r.top+'px';b.append(s);
+ s.animate([{opacity:.35},{opacity:0,transform:'scale(8)'}],450).onfinish=()=>s.remove()});
 function open(e,h=new Date().getHours(),d=iso(new Date())){
  cur=e||{id:crypto.randomUUID(),day:d,hour:h,body:'',tags:[],pinned:false,archived:false,deleted:false,created_at:new Date().toISOString()};
  $('#ehour').innerHTML=[...Array(24)].map((_,i)=>`<option value="${i}">${label(i)}</option>`).join('');
@@ -60,7 +95,7 @@ function save(){clearTimeout(timer);if(!cur||!$('#body').value.trim())return;
 $('#ed').oninput=()=>{$('#saved').textContent='Saving';clearTimeout(timer);timer=setTimeout(save,400)};
 $('#ed').onclose=()=>{save();cur=null;render()};
 $('#done').onclick=()=>$('#ed').close();
-$('#ed').onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('#ed').close()};
+$('#ed').onkeydown=e=>{if(e.key!=='Enter'||e.isComposing||!['body','tags'].includes(e.target.id))return;if(e.ctrlKey||e.metaKey||(cfg.enter&&!e.shiftKey)){e.preventDefault();$('#ed').close()}};
 let gone;
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.tab){tab=d.tab;render()}
@@ -74,13 +109,13 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
   else{cur[d.a]=!cur[d.a];put(cur)}
   if(d.a==='deleted'){gone=cur.id;$('#toast').hidden=false;setTimeout(()=>$('#toast').hidden=true,6000)}
   cur=null;$('#ed').close()}
- if(d.x==='out')signOut();else if(d.x)exportAs(d.x)});
+ if(d.x==='accent'){cfg.accent='';store('cfg',cfg);apply();render()}else if(d.x==='out')signOut();else if(d.x)exportAs(d.x)});
 $('#toast').onclick=()=>{put({...db[gone],deleted:false});$('#toast').hidden=true;render()};
 $('#quick').onclick=()=>open();
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;results()}});
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='pick'&&t.value){day=t.value;render()}
- if(['start','h12','remind'].includes(t.id)){cfg[t.id]=t.type==='checkbox'?t.checked:+t.value;if(t.id==='remind'&&t.checked)await window.Notification?.requestPermission();store('cfg',cfg);render()}
+ const k=t.dataset.cfg;if(k){cfg[k]=t.type==='checkbox'?t.checked:['start','size','radius','density'].includes(k)?+t.value:t.value;if(k==='remind'&&t.checked)await window.Notification?.requestPermission();store('cfg',cfg);apply();render();$(`[data-cfg="${k}"]`)?.focus()}
  if(t.id==='imp'&&t.files[0])try{const rows=JSON.parse(await t.files[0].text());let n=0;
   for(const r of rows){if(typeof r.body!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.day)||!(r.hour>=0&&r.hour<24))continue;
    put({id:db[r.id]?r.id:crypto.randomUUID(),day:r.day,hour:Math.floor(r.hour),body:r.body,tags:Array.isArray(r.tags)?r.tags.map(String):[],pinned:!!r.pinned,archived:!!r.archived,deleted:false,created_at:new Date(r.created_at||Date.now()).toISOString()});n++}
@@ -90,6 +125,8 @@ function exportAs(type){const r=live().map(({dirty,user_id,...e})=>e);
  const text=type==='json'?JSON.stringify(r,null,2):type==='csv'?['day,hour,body,tags,pinned,archived',...r.map(e=>[e.day,e.hour,e.body,e.tags.join(';'),e.pinned,e.archived].map(cell).join(','))].join('\n'):r.sort((a,b)=>a.day.localeCompare(b.day)||a.hour-b.hour).map(e=>`## ${e.day} ${label(e.hour)}\n\n${e.body}\n`).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download='timeb.'+type;a.click()}
 document.addEventListener('keydown',e=>{if(!uid||$('#ed').open||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+ if('1234'.includes(e.key)){tab=['Day','Stats','Search','Settings'][e.key-1];render()}
+ if(e.key==='?'){tab='Settings';render();$('kbd').scrollIntoView()}
  if(e.key==='n'){e.preventDefault();open()}
  if(e.key==='/'){e.preventDefault();tab='Search';render();$('#q').focus()}
  if(e.key==='t'){day=logical();tab='Day';render()}
@@ -105,4 +142,4 @@ addEventListener('online',sync);addEventListener('offline',sync);
 document.addEventListener('visibilitychange',()=>{save();if(!document.hidden)sync()});
 setInterval(()=>{const n=new Date(),k=iso(n)+n.getHours();
  if(cfg.remind&&uid&&window.Notification?.permission==='granted'&&n.getMinutes()>=50&&load('rem')!==k&&!active().some(e=>e.day===iso(n)&&e.hour===n.getHours())){store('rem',k);navigator.serviceWorker?.ready.then(r=>r.showNotification('What happened this hour?'))}},6e4);
-show();navigator.serviceWorker?.register('sw.js');
+apply();show();navigator.serviceWorker?.register('sw.js');
