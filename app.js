@@ -55,8 +55,13 @@ function render(){
  if(tab==='Settings')v.innerHTML=settings();
  $('#quick').hidden=tab==='Settings';animate(v)}
 let shown='';
-function animate(v){const k=tab+day;if(k===shown){v.className='';return}const [t,d]=[shown.slice(0,-10),shown.slice(-10)];v.className='';void v.offsetWidth;
- v.className='enter'+(t===tab&&d!==day?(day>d?' next':' prev'):'');[...v.children].forEach((c,i)=>c.style.animationDelay=Math.min(i*30,450)+'ms');shown=k}
+let seen=new Set;
+const io=new IntersectionObserver(list=>list.filter(x=>x.isIntersecting).forEach(({target:el},i)=>{io.unobserve(el);seen.add(el.dataset.i);el.style.transitionDelay=i*70+'ms';el.classList.add('seen');
+ setTimeout(()=>{el.classList.remove('reveal','seen');el.style.transitionDelay=''},1000+i*70)}),{rootMargin:'0px 0px -6% 0px'});
+// Each block fades in the first time it scrolls into view. Refreshes leave seen blocks alone.
+function animate(v){const k=tab+day;if(k!==shown){const t=shown.slice(0,-10),d=shown.slice(-10);v.className=t===tab&&d!==day?(day>d?'next':'prev'):'';seen=new Set;shown=k}
+ io.disconnect();if(cfg.motion==='off'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ [...v.children].forEach((c,i)=>{if(seen.has(String(i)))return;c.dataset.i=i;c.classList.add('reveal');io.observe(c)})}
 function apply(){const r=document.documentElement,c=cfg,set=(k,v)=>r.style.setProperty(k,v);
  r.style.colorScheme=c.theme==='auto'?'light dark':c.theme;
  set('--font',{system:'-apple-system,system-ui,sans-serif',serif:'ui-serif,Georgia,serif',rounded:'ui-rounded,"SF Pro Rounded",Nunito,system-ui',mono:'ui-monospace,Menlo,monospace'}[c.font]);
@@ -139,7 +144,10 @@ document.addEventListener('keydown',e=>{if(!uid||$('#ed').open||e.metaKey||e.ctr
  if(e.key==='/'){e.preventDefault();tab='Search';render();$('#q').focus()}
  if(e.key==='t'){day=logical();tab='Day';render()}
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){day=shift(day,e.key==='ArrowLeft'?-1:1);render()}});
-function show(){$('#auth').hidden=!!uid;$('#app').hidden=$('#quick').hidden=!uid;if(uid){render();sync()}}
+function show(){$('#auth').hidden=!!uid;$('#app').hidden=$('#quick').hidden=!uid;if(uid){render();sync();quickLink()}}
+// Home screen shortcuts open ?note=now, ?note=last or ?note=0..23
+function quickLink(){const p=new URLSearchParams(location.search).get('note');if(p===null||$('#ed').open)return;history.replaceState(null,'',location.pathname);
+ const d=new Date();if(p==='last')d.setHours(d.getHours()-1);const h=p==='now'||p==='last'?d.getHours():+p;if(Number.isInteger(h)&&h>=0&&h<24)open(null,h,iso(d))}
 async function signIn(create){const c={email:$('#email').value,password:$('#pw').value},{data,error}=await sb.auth[create?'signUp':'signInWithPassword'](c);
  $('#msg').textContent=error?error.message:data.session?'':'Check your email to confirm your account, then sign in.'}
 $('#auth').onsubmit=e=>{e.preventDefault();signIn()};$('#up').onclick=()=>{if($('#auth').reportValidity())signIn(true)};

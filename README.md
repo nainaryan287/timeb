@@ -10,3 +10,8 @@ Local run: `python3 -m http.server 8000`, then open http://localhost:8000
 After changing files, bump `timeb-v1` in `sw.js`.
 
 Limits: reminders work only while the app is open. Import accepts JSON only. Plain JavaScript, not TypeScript.
+
+## Quick add from the home screen
+Web apps cannot provide true phone widgets.
+- Android (installed from Chrome): long-press the TimeB icon, then drag "This hour" or "Last hour" to the home screen.
+- Links `?note=now`, `?note=last` and `?note=14` (2 PM) open the note editor directly.
