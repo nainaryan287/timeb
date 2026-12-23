@@ -5,7 +5,14 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('#stat
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const shift=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let uid=load('uid'),db=load('db:'+uid,{}),cfg={start:6,h12:true,remind:false,theme:'auto',accent:'',font:'system',size:16,radius:10,density:8,align:'left',side:'left',width:'680px',motion:'full',contrast:false,enter:true,...load('cfg',{})};
+let uid=load('uid'),db=load('db:'+uid,{}),cfg;
+const DEF={start:6,h12:true,remind:false,theme:'auto',accent:'',font:'system',size:16,radius:18,density:8,align:'left',side:'left',width:'680px',motion:'full',contrast:false,enter:true};
+{const old=load('cfg',{});if(old.radius===10)delete old.radius;cfg={...DEF,...old}}
+function saveCfg(){cfg.at=Date.now();cfg.dirty=true;store('cfg',cfg);apply();clearTimeout(last);last=setTimeout(sync,600)}
+// Settings travel with the account, so no database change is needed. The newest change wins.
+async function syncCfg(){const {data,error}=await sb.auth.getUser();if(error)throw error;const far=data.user.user_metadata?.timeb;
+ if((cfg.dirty&&!(far?.at>cfg.at))||(!far&&load('cfg'))){const {dirty,...mine}=cfg;mine.at??=Date.now();const r=await sb.auth.updateUser({data:{timeb:mine}});if(r.error)throw r.error;if((cfg.at??mine.at)===mine.at){cfg={...cfg,at:mine.at,dirty:false};store('cfg',cfg)}}
+ else if(far){cfg={...DEF,...far,dirty:false};store('cfg',cfg);apply()}}
 const logical=()=>{const d=new Date();if(d.getHours()<cfg.start)d.setDate(d.getDate()-1);return iso(d)};
 let day=logical(),tab='Day',q='',cur,timer,last,busy=false;
 const label=h=>cfg.h12?`${h%12||12} ${h<12?'AM':'PM'}`:String(h).padStart(2,'0')+':00';
@@ -16,11 +23,12 @@ const live=()=>Object.values(db).filter(e=>!e.deleted);
 const active=()=>live().filter(e=>!e.archived).sort((a,b)=>(a.day+String(a.hour).padStart(2,'0')+a.created_at).localeCompare(b.day+String(b.hour).padStart(2,'0')+b.created_at));
 function put(e){e.updated_at=new Date().toISOString();e.dirty=true;db[e.id]=e;store('db:'+uid,db);clearTimeout(last);last=setTimeout(sync,600)}
 async function sync(){
- if(!uid||busy)return;const s=$('#status');
+ if(!uid)return;if(busy){clearTimeout(last);last=setTimeout(sync,1000);return}const s=$('#status');
  if(!navigator.onLine){s.textContent='Offline. Saved on this device';return}
  busy=true;const me=uid;s.textContent='Syncing';
  try{
   const {data:{session}}=await sb.auth.getSession();if(session?.user.id!==me)throw Error('sign in again to sync');
+  await syncCfg();
   const out=Object.values(db).filter(e=>e.dirty).map(({dirty,user_id,...e})=>e);
   if(out.length){const {error}=await sb.from('entries').upsert(out);if(error)throw error;
    for(const e of out)if(db[e.id]?.updated_at===e.updated_at)delete db[e.id].dirty}
@@ -39,13 +47,13 @@ function render(){
  $('nav').innerHTML=['Day','Stats','Search','Settings'].map(t=>`<button data-tab="${t}" ${t===tab?'aria-current="page"':''}>${t}</button>`).join('');
  const v=$('#view'),all=active();
  if(tab==='Day'){const es=all.filter(e=>dayOf(e)===day),n=new Date();
-  v.innerHTML=`<h1>${new Date(day+'T12:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</h1><p><small>${new Set(es.map(e=>e.hour)).size} of 24 hours logged${all.length?'':'. Tap any hour to write your first note.'}</small></p>
+  v.innerHTML=`<h1>${new Date(day+'T12:00').toLocaleDateString(undefined,{weekday:'long'})}. <span>${new Date(day+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'long'})}.</span></h1><p><small>${new Set(es.map(e=>e.hour)).size} of 24 hours logged${all.length?'':'. Tap any hour to write your first note.'}</small></p>
   <div class="row"><button data-go="-1" aria-label="Previous day">‹</button><button data-go="0">Today</button><button data-go="1" aria-label="Next day">›</button><input type="date" id="pick" value="${day}"></div>`+
   hours().map(h=>{const list=es.filter(e=>e.hour===h),d=h<cfg.start?shift(day,1):day;return `<div class="hour ${d===iso(n)&&h===n.getHours()?'now':''}"><button data-new="${h}" data-d="${d}" aria-label="Add note at ${label(h)}">${label(h)}</button><div>${list.map(e=>card(e)).join('')||`<button class="add" data-new="${h}" data-d="${d}">Add note</button>`}</div></div>`}).join('')}
  if(tab==='Stats')v.innerHTML=stats(all);
- if(tab==='Search'){v.innerHTML=`<h1>Search</h1><input id="q" style="width:100%" placeholder="Words, #tag, 2026-12, is:pinned, is:archived" value="${esc(q)}"><p></p><div id="res"></div>`;results()}
+ if(tab==='Search'){v.innerHTML=`<h1>Search. <span>Find any hour.</span></h1><input id="q" style="width:100%" placeholder="Words, #tag, 2026-12, is:pinned, is:archived" value="${esc(q)}"><p></p><div id="res"></div>`;results()}
  if(tab==='Settings')v.innerHTML=settings();
- animate(v)}
+ $('#quick').hidden=tab==='Settings';animate(v)}
 let shown='';
 function animate(v){const k=tab+day;if(k===shown){v.className='';return}const [t,d]=[shown.slice(0,-10),shown.slice(-10)];v.className='';void v.offsetWidth;
  v.className='enter'+(t===tab&&d!==day?(day>d?' next':' prev'):'');[...v.children].forEach((c,i)=>c.style.animationDelay=Math.min(i*30,450)+'ms');shown=k}
@@ -64,7 +72,7 @@ function stats(all){const days={},hr=Array(24).fill(0),wk=Array(7).fill(0),tags=
  const last14=[...Array(14)].map((_,i)=>shift(now,i-13)),top=Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const end=shift(now,6-new Date(now+'T12:00').getDay()),m=day.slice(0,7),len=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
  const tile=(v,l)=>`<div class="tile"><b>${v}</b><small>${l}</small></div>`;
- return `<h1>Your rhythm</h1><div class="panel"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${n(now)} of 24 hours today"><circle cx="50" cy="50" r="42"/><circle class="v" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${n(now)/.24} 100" transform="rotate(-90 50 50)"/></svg><br><small>${n(now)} of 24 hours today</small></div>
+ return `<h1>Stats. <span>Your rhythm.</span></h1><div class="panel"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${n(now)} of 24 hours today"><circle cx="50" cy="50" r="42"/><circle class="v" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${n(now)/.24} 100" transform="rotate(-90 50 50)"/></svg><br><small>${n(now)} of 24 hours today</small></div>
  <div class="tiles">${tile(streak,'day streak')}${tile(best,'best streak')}${tile(Object.values(days).reduce((a,s)=>a+s.size,0),'hours logged')}${tile(Math.round([...Array(30)].filter((_,i)=>n(shift(now,-i))).length/.3)+'%','30-day consistency')}</div>
  <div class="panel"><b>Hours per day, last 14 days</b>${bars(last14.map(n),last14.map(x=>x.slice(5)))}</div>
  <div class="panel"><b>Notes by time of day</b>${bars(hr,hr.map((_,i)=>label(i)))}</div>
@@ -76,7 +84,7 @@ const keys=[['N','New note'],['/','Search'],['T','Today'],['← →','Change day
 function settings(){const sel=(k,t,o)=>`<p><label>${t}<select data-cfg="${k}">${o.map(([v,l])=>`<option value="${v}" ${v==cfg[k]?'selected':''}>${l}</option>`).join('')}</select></label></p>`,
  same=a=>a.map(x=>[x,x[0].toUpperCase()+x.slice(1)]),range=(k,t,a,b)=>`<p><label>${t}<input type="range" data-cfg="${k}" min="${a}" max="${b}" value="${cfg[k]}"></label></p>`,
  box=(k,t)=>`<p><label><input type="checkbox" data-cfg="${k}" ${cfg[k]?'checked':''}>${t}</label></p>`;
- return `<h1>Settings</h1><div class="panel"><b>Appearance</b>${sel('theme','Theme',same(['auto','light','dark']))}<p><label>Accent<input type="color" data-cfg="accent" value="${cfg.accent||'#3ecf8e'}"></label> <button data-x="accent">Reset</button></p>${sel('font','Font',same(['system','serif','rounded','mono']))}${range('radius','Corner roundness',0,24)}</div>
+ return `<h1>Settings. <span>Synced to you.</span></h1><div class="panel"><b>Appearance</b>${sel('theme','Theme',same(['auto','light','dark']))}<p><label>Accent<input type="color" data-cfg="accent" value="${cfg.accent||'#0071e3'}"></label> <button data-x="accent">Reset</button></p>${sel('font','Font',same(['system','serif','rounded','mono']))}${range('radius','Corner roundness',0,24)}</div>
  <div class="panel"><b>Layout and alignment</b>${sel('align','Text alignment',same(['left','center','right']))}${sel('side','Time column',same(['left','right']))}${sel('width','Page width',[['520px','Narrow'],['680px','Normal'],['960px','Wide']])}${range('density','Row spacing',2,20)}</div>
  <div class="panel"><b>Accessibility and motion</b>${range('size','Text size',14,24)}${box('contrast','High contrast')}${sel('motion','Animations',same(['full','subtle','off']))}${box('enter','Enter saves the note')}</div>
  <div class="panel"><b>Time</b>${sel('start','Day starts at',[...Array(24)].map((_,i)=>[i,label(i)]))}${box('h12','12-hour time')}${box('remind','Remind me about empty hours while the app is open')}</div>
@@ -109,13 +117,13 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
   else{cur[d.a]=!cur[d.a];put(cur)}
   if(d.a==='deleted'){gone=cur.id;$('#toast').hidden=false;setTimeout(()=>$('#toast').hidden=true,6000)}
   cur=null;$('#ed').close()}
- if(d.x==='accent'){cfg.accent='';store('cfg',cfg);apply();render()}else if(d.x==='out')signOut();else if(d.x)exportAs(d.x)});
+ if(d.x==='accent'){cfg.accent='';saveCfg();render()}else if(d.x==='out')signOut();else if(d.x)exportAs(d.x)});
 $('#toast').onclick=()=>{put({...db[gone],deleted:false});$('#toast').hidden=true;render()};
 $('#quick').onclick=()=>open();
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;results()}});
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='pick'&&t.value){day=t.value;render()}
- const k=t.dataset.cfg;if(k){cfg[k]=t.type==='checkbox'?t.checked:['start','size','radius','density'].includes(k)?+t.value:t.value;if(k==='remind'&&t.checked)await window.Notification?.requestPermission();store('cfg',cfg);apply();render();$(`[data-cfg="${k}"]`)?.focus()}
+ const k=t.dataset.cfg;if(k){cfg[k]=t.type==='checkbox'?t.checked:['start','size','radius','density'].includes(k)?+t.value:t.value;if(k==='remind'&&t.checked)await window.Notification?.requestPermission();saveCfg();render();$(`[data-cfg="${k}"]`)?.focus()}
  if(t.id==='imp'&&t.files[0])try{const rows=JSON.parse(await t.files[0].text());let n=0;
   for(const r of rows){if(typeof r.body!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.day)||!(r.hour>=0&&r.hour<24))continue;
    put({id:db[r.id]?r.id:crypto.randomUUID(),day:r.day,hour:Math.floor(r.hour),body:r.body,tags:Array.isArray(r.tags)?r.tags.map(String):[],pinned:!!r.pinned,archived:!!r.archived,deleted:false,created_at:new Date(r.created_at||Date.now()).toISOString()});n++}
@@ -136,7 +144,7 @@ async function signIn(create){const c={email:$('#email').value,password:$('#pw')
  $('#msg').textContent=error?error.message:data.session?'':'Check your email to confirm your account, then sign in.'}
 $('#auth').onsubmit=e=>{e.preventDefault();signIn()};$('#up').onclick=()=>{if($('#auth').reportValidity())signIn(true)};
 async function signOut(){await sync();if(Object.values(db).some(e=>e.dirty)&&!confirm('Some notes are not synced and will be lost. Sign out?'))return;
- localStorage.removeItem('db:'+uid);localStorage.removeItem('uid');await sb.auth.signOut({scope:'local'});uid=null;db={};show()}
+ localStorage.removeItem('db:'+uid);localStorage.removeItem('uid');localStorage.removeItem('cfg');cfg={...DEF};apply();await sb.auth.signOut({scope:'local'});uid=null;db={};show()}
 sb.auth.onAuthStateChange((_,s)=>{if(s&&s.user.id!==uid){uid=s.user.id;store('uid',uid);db=load('db:'+uid,{});setTimeout(show)}});
 addEventListener('online',sync);addEventListener('offline',sync);
 document.addEventListener('visibilitychange',()=>{save();if(!document.hidden)sync()});
