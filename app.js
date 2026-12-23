@@ -62,11 +62,16 @@ const io=new IntersectionObserver(list=>list.filter(x=>x.isIntersecting).forEach
 function animate(v){const k=tab+day;if(k!==shown){const t=shown.slice(0,-10),d=shown.slice(-10);v.className=t===tab&&d!==day?(day>d?'next':'prev'):'';seen=new Set;shown=k}
  io.disconnect();if(cfg.motion==='off'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
  [...v.children].forEach((c,i)=>{if(seen.has(String(i)))return;c.dataset.i=i;c.classList.add('reveal');io.observe(c)})}
+const dark=matchMedia('(prefers-color-scheme:dark)');
+// The phone's status bar takes its colour from this tag, so it has to follow the chosen theme.
+function paintBar(){$('meta[name=theme-color]').content=cfg.theme==='dark'||(cfg.theme==='auto'&&dark.matches)?'#000000':'#f5f5f7'}
+dark.addEventListener('change',paintBar);
 function apply(){const r=document.documentElement,c=cfg,set=(k,v)=>r.style.setProperty(k,v);
  r.style.colorScheme=c.theme==='auto'?'light dark':c.theme;
  set('--font',{system:'-apple-system,system-ui,sans-serif',serif:'ui-serif,Georgia,serif',rounded:'ui-rounded,"SF Pro Rounded",Nunito,system-ui',mono:'ui-monospace,Menlo,monospace'}[c.font]);
  set('--size',c.size+'px');set('--r',c.radius+'px');set('--pad',c.density+'px');set('--align',c.align);set('--maxw',c.width);
  if(c.accent){const n=parseInt(c.accent.slice(1),16),lum=.299*(n>>16)+.587*(n>>8&255)+.114*(n&255);set('--green',c.accent);set('--on',lum>140?'#000':'#fff')}else{r.style.removeProperty('--green');r.style.removeProperty('--on')}
+ paintBar();
  Object.assign(r.dataset,{motion:c.motion,contrast:c.contrast,side:c.side})}
 function stats(all){const days={},hr=Array(24).fill(0),wk=Array(7).fill(0),tags={},now=logical();
  for(const e of all){const d=dayOf(e);(days[d]??=new Set).add(e.hour);hr[e.hour]++;wk[new Date(d+'T12:00').getDay()]++;for(const t of e.tags)tags[t]=(tags[t]||0)+1}

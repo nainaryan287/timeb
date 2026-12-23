@@ -66,6 +66,10 @@ nav button{border-radius:max(0px,calc(var(--r,18px) - 5px))}
 .next .reveal{translate:28px 0}.prev .reveal{translate:-28px 0}
 .reveal.seen{opacity:1;translate:0 0}.reveal:not(.seen) *{animation-play-state:paused!important}
 [data-motion=subtle] .reveal{translate:0 0}
+@media(max-width:700px){
+body{padding-top:env(safe-area-inset-top);padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+nav{position:fixed;top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:12px;right:12px;margin:0;background:color-mix(in srgb,var(--card) 88%,transparent)}
+h1{margin-top:12px}#quick,#toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
 </style></head><body><main>
 <form id="auth" hidden><h1>TimeB</h1><p>Write down your day, one hour at a time.</p>
 <div class="row"><input id="email" type="email" placeholder="Email" required><input id="pw" type="password" placeholder="Password" minlength="6" required><button class="go">Sign in</button><button type="button" id="up">Create account</button></div><p id="msg" role="status"></p></form>
