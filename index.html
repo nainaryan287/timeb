@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TimeB</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14201b"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f7,#101614);--card:light-dark(#fff,#18211e);--line:light-dark(#dfe6e2,#293631);--ink:light-dark(#14201b,#e8f0ec);--mute:light-dark(#5d6d66,#8fa39a);--green:light-dark(#137a50,#3ecf8e)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 90px}
+main{max-width:680px;margin:auto;padding:16px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+button{cursor:pointer;transition:.15s}button:hover{border-color:var(--green)}button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--green)}
+.go{background:var(--green);color:var(--bg);border:0;font-weight:600}
+nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}nav button[aria-current]{color:var(--green);border-color:var(--green)}
+h1{font-size:clamp(1.5rem,6vw,2rem);letter-spacing:-.03em;margin:20px 0 4px}
+small{color:var(--mute)}
+.hour{display:grid;grid-template-columns:72px 1fr;gap:12px;border-top:1px solid var(--line);padding:8px 0}
+.hour>button{border:0;background:none;text-align:left;padding:8px 0;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{display:block;width:100%;text-align:left;margin-bottom:6px;overflow-wrap:anywhere;white-space:pre-wrap;border-left:3px solid var(--green);animation:in .2s}
+.add{display:block;width:100%;text-align:left;border-color:transparent;background:none;color:var(--mute)}
+.now{background:color-mix(in srgb,var(--green) 10%,transparent)}.now>button{color:var(--green);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}.grid button{padding:10px 0}
+dialog{width:min(560px,94vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px;animation:in .2s}
+dialog::backdrop{background:#0008}textarea{width:100%;min-height:140px;margin:10px 0}
+#quick{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));border-radius:30px;padding:14px 20px}
+#toast{position:fixed;left:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:2}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<form id="auth" hidden><h1>TimeB</h1><p>Write down your day, one hour at a time.</p>
+<div class="row"><input id="email" type="email" placeholder="Email" required><input id="pw" type="password" placeholder="Password" minlength="6" required><button class="go">Sign in</button><button type="button" id="up">Create account</button></div><p id="msg" role="status"></p></form>
+<div id="app" hidden><nav></nav><small id="status" role="status"></small><section id="view"></section></div></main>
+<button id="quick" class="go" hidden>Add note</button><button id="toast" hidden>Deleted. Undo</button>
+<dialog id="ed"><div class="row"><input type="date" id="eday"><select id="ehour"></select></div>
+<textarea id="body" placeholder="What happened?"></textarea>
+<div class="row"><input id="tags" placeholder="Tags, comma separated"><small id="saved"></small></div>
+<div class="row" style="margin-top:12px"><button id="done" class="go">Done</button><button data-a="pinned">Pin</button><button data-a="dup">Duplicate</button><button data-a="archived">Archive</button><button data-a="deleted">Delete</button></div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script></body></html>
